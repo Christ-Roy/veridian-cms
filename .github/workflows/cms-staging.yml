@@ -124,7 +124,7 @@ jobs:
   deploy:
     name: Deploy Nomad staging (SSH bastion)
     needs: build
-    runs-on: [self-hosted, veridian-jit]
+    runs-on: ubuntu-latest  # Tailscale : sudo indisponible sur veridian-jit (mesuré 12/12), dépôt public
     timeout-minutes: 15
     environment:
       name: staging
