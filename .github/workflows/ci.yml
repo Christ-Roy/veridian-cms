@@ -45,7 +45,7 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────
   static:
     name: Static (lint + tsc + test-mapping + migration-safety)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -107,7 +107,7 @@ jobs:
   # Gitleaks (secrets dans diff git, complète Trivy secret scan)
   gitleaks:
     name: Gitleaks (secrets in git history)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     steps:
       - uses: actions/checkout@v6
         with:
@@ -124,7 +124,7 @@ jobs:
   # Sur PR : on détecte mais on ne bloque pas (PR n'a pas accès à staging).
   structural-gate:
     name: Structural change gate (staging fresh)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     outputs:
       has-structural: ${{ steps.detect.outputs.has-structural }}
@@ -149,7 +149,7 @@ jobs:
   int:
     name: Integration tests (vitest + Postgres)
     needs: static
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     services:
       postgres:
         image: postgres:16-alpine
@@ -193,7 +193,7 @@ jobs:
     name: Build & push image
     needs: [static, audit, int, trivy-fs, gitleaks, structural-gate]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit, veridian-jit-build]
     outputs:
       version: ${{ steps.version.outputs.version }}
       image-sha: ${{ steps.version.outputs.image-sha }}
@@ -244,6 +244,8 @@ jobs:
             docker buildx build \
               --target runner \
               --push \
+              --build-arg APP_VERSION=${{ steps.version.outputs.version }} \
+              --build-arg APP_SHA=${{ github.sha }} \
               -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.version }} \
               -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.image-sha }} \
               -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest \
@@ -279,7 +281,7 @@ jobs:
     name: Deploy → cms.veridian.site (Nomad SSH-bastion)
     needs: [docker, trivy-image]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     environment:
       name: production
       url: https://cms.veridian.site/admin
@@ -367,9 +369,11 @@ jobs:
       - name: Wait for healthy prod
         run: |
           echo "Waiting for cms.veridian.site/api/health..."
+          # Vérifie la VERSION SERVIE (pas seulement « ok ») : on attend que la prod serve la version qui vient d'être construite.
           for i in $(seq 1 18); do
-            if curl -sf --max-time 10 https://cms.veridian.site/api/health | grep -q '"status":"ok"'; then
-              echo "✓ CMS prod healthy after $((i*10))s"
+            corps=$(curl -sf --max-time 10 https://cms.veridian.site/api/health || true)
+            if echo "$corps" | grep -q '"status":"ok"' && echo "$corps" | grep -q "\"version\":\"${{ needs.docker.outputs.version }}\""; then
+              echo "✓ CMS prod healthy, version ${{ needs.docker.outputs.version }} servie, après $((i*10))s"
               exit 0
             fi
             sleep 10
@@ -417,3 +421,21 @@ jobs:
             -d chat_id=${TG_CHAT} \
             -d "text=$ICON CMS prod $STATUS — ${{ needs.docker.outputs.version }} (${GITHUB_SHA:0:7})" \
             >/dev/null || true
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Lancée À LA MAIN (workflow_dispatch) : mesure ce que la PROD sert. /api/health doit porter le SHA du HEAD de main.
+  # ──────────────────────────────────────────────────────────────────────────
+  servi-en-prod:
+    name: Prod servie = main
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, veridian-jit]
+    steps:
+      - name: Mesurer le SHA servi
+        run: |
+          attendu="${GITHUB_SHA}"
+          for i in $(seq 1 12); do
+            servi=$(curl -sf --max-time 10 https://cms.veridian.site/api/health | sed -n 's/.*"sha":"\([0-9a-f]\{40\}\)".*/\1/p' || true)
+            if [ "$servi" = "$attendu" ]; then echo "OK prod sert ${servi:0:8} = main"; exit 0; fi
+            echo "essai $i : servi='${servi:-absent}' attendu=${attendu:0:8}"; sleep 15
+          done
+          echo "ROUGE : la prod ne sert pas le HEAD de main" >&2; exit 1

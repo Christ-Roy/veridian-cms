@@ -35,7 +35,7 @@ on:
 jobs:
   audit:
     name: CVE audit (high+critical bloquant)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     defaults:
       run:
         working-directory: ${{ inputs.app-path }}

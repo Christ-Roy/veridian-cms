@@ -38,7 +38,7 @@ jobs:
   # ── Tests lourds : gate avant deploy (postgres + migrations + intégration) ──
   test:
     name: Tests lourds (migrations + intégration)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     timeout-minutes: 20
     services:
       postgres:
@@ -81,7 +81,7 @@ jobs:
   build:
     name: Build & push image staging
     needs: test
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit, veridian-jit-build]
     timeout-minutes: 30
     outputs:
       image-tag: ${{ steps.tag.outputs.image-tag }}
@@ -130,7 +130,7 @@ jobs:
   deploy:
     name: Deploy Nomad staging (SSH bastion)
     needs: build
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     timeout-minutes: 15
     environment:
       name: staging

@@ -35,7 +35,7 @@ permissions:
 jobs:
   rollback:
     if: github.event.client_payload.app == 'cms' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     environment:
       name: production
     steps:

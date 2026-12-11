@@ -41,7 +41,7 @@ on:
 jobs:
   trivy:
     name: Trivy scan (CRIT/HIGH bloquant)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     permissions:
       contents: read
       security-events: write

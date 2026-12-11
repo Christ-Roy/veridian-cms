@@ -24,7 +24,7 @@ permissions:
 jobs:
   revert:
     if: github.event.client_payload.app == 'cms' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     env:
       FAULTY_SHA: ${{ github.event.client_payload.sha || inputs.sha }}
       REASON: ${{ github.event.client_payload.reason || inputs.reason }}

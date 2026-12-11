@@ -41,7 +41,7 @@ on:
 jobs:
   trivy-fs:
     name: Trivy FS (vuln+config+secret+license)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     permissions:
       contents: read
       security-events: write

@@ -21,7 +21,7 @@ permissions:
 
 jobs:
   detect:
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     steps:
       - uses: actions/checkout@v6
         with:
