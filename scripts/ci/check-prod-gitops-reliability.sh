@@ -81,9 +81,10 @@ require_fixed "$staging" '"put-job staging" < "$JOB_FILE"' 'HCL staging non tran
 require_fixed "$staging" '"deploy staging ${IMAGE_TAG}"' 'déploiement staging non passé par le verbe deploy'
 require_fixed "$staging" '"cleanup staging"' 'nettoyage staging non passé par le verbe cleanup'
 reject_fixed "$staging" 'continue-on-error: true' 'preuve staging encore autorisée à échouer'
-require_fixed "$staging" 'docker/setup-buildx-action@v4' 'action buildx staging obsolète'
-require_fixed "$staging" 'docker/login-action@v4' 'action login staging obsolète'
-require_fixed "$staging" 'nick-fields/retry@v4' 'action retry staging obsolète'
+# 11/12 : image construite par buildah (chroot), runners veridian-jit sans socket Docker. Invariant mis à jour.
+require_fixed "$staging" 'buildah bud' 'build staging non fait par buildah'
+require_fixed "$staging" 'buildah push' 'push staging non fait par buildah'
+require_fixed "$staging" 'buildah login' 'login staging non fait par buildah'
 require_fixed "$staging" 'tailscale/github-action@v4' 'action Tailscale staging obsolète'
 
 # Le runner exécute directement node server.js : npm et corepack n'ont aucune
