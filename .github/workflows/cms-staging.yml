@@ -38,7 +38,7 @@ jobs:
   # ── Tests lourds : gate avant deploy (postgres + migrations + intégration) ──
   test:
     name: Tests lourds (migrations + intégration)
-    runs-on: [self-hosted, veridian-jit]
+    runs-on: ubuntu-latest  # services Postgres (socket Docker) : indisponible sur veridian-jit, dépôt public
     timeout-minutes: 20
     services:
       postgres:
