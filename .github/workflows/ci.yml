@@ -47,7 +47,7 @@ jobs:
     name: Static (lint + tsc + test-mapping + migration-safety)
     runs-on: [self-hosted, veridian-jit]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           # Diff origin/main → HEAD pour check-test-mapping
           fetch-depth: 0
@@ -113,7 +113,7 @@ jobs:
     name: Gitleaks (secrets in git history)
     runs-on: [self-hosted, veridian-jit]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Run gitleaks
@@ -133,7 +133,7 @@ jobs:
     outputs:
       has-structural: ${{ steps.detect.outputs.has-structural }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 50
       - name: Detect structural changes
@@ -175,7 +175,7 @@ jobs:
       NODE_ENV: test
       SERVER_URL: http://localhost:3000
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
       - uses: actions/setup-node@v6
         with:
           node-version: 22
@@ -206,7 +206,7 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       image-sha: ${{ steps.version.outputs.image-sha }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
 
@@ -296,7 +296,7 @@ jobs:
     env:
       JOB_FILE: deploy/cms.nomad.hcl
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       # Deploy GitOps Nomad (remplace l'ancien webhook Dokploy décommissionné le
       # 2026-07-10). La CI SSH vers le bastion ; le NOMAD_TOKEN ne quitte jamais
