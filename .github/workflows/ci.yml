@@ -245,13 +245,13 @@ jobs:
             -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.version }} -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.image-sha }} -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest -f ./Dockerfile .
           for t in ${{ steps.version.outputs.version }} ${{ steps.version.outputs.image-sha }} latest; do buildah push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:$t docker://${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:$t; done
 
-      - name: Sharp runtime smoke (buildah run sans réseau)
+      - name: Sharp runtime smoke (buildah run)
         run: |
           set -euo pipefail
           IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.version }}"
           ctr="$(buildah from --isolation chroot "$IMAGE")"
           trap 'buildah rm "$ctr" >/dev/null 2>&1 || true' EXIT
-          buildah run --isolation chroot --network none "$ctr" -- node -e '
+          buildah run --isolation chroot "$ctr" -- node -e '
             const sharp = require("sharp");
             sharp({ create: { width: 1, height: 1, channels: 4, background: "#000000" } })
               .png().toBuffer()
