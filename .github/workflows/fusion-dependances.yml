@@ -13,6 +13,6 @@ permissions:
 jobs:
   fusion:
     if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'pull_request' && startsWith(github.event.workflow_run.head_branch, 'dependabot/')
-    uses: Christ-Roy/ci-commun/.github/workflows/fusion-dependances.yml@main
+    uses: Christ-Roy/fusion-dependabot/.github/workflows/fusion-dependances.yml@main
     with:
       ci_workflow: ci.yml     # le fichier de la CI du dépôt
