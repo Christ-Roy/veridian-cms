@@ -37,7 +37,7 @@
     "cross-env": "^10.1.0",
     "graphql": "^16.8.1",
     "next": "16.4.5",
-    "nodemailer": "^10.0.6",
+    "nodemailer": "^10.6.7",
     "payload": "3.90.2",
     "react": "19.2.6",
     "react-dom": "19.2.6",
@@ -59,7 +59,7 @@
     "typescript": "5.9.3",
     "vite": "7.3.7",
     "vite-tsconfig-paths": "6.0.5",
-    "vitest": "4.1.6"
+    "vitest": "4.1.11"
   },
   "engines": {
     "node": ">=20.9.0",
@@ -72,7 +72,8 @@
       "unrs-resolver"
     ],
     "overrides": {
-      "fast-uri": ">=3.1.6 <4",
+      "fast-uri": ">=3.1.9 <4",
+    "fast-copy": ">=3.1.0 <4",
       "drizzle-orm": ">=0.45.2",
       "picomatch": ">=4.0.4",
       "nodemailer": ">=10.0.6 <11",
@@ -82,7 +83,7 @@
       "js-yaml": ">=4.3.2",
       "immutable": "4.3.9",
       "postcss": "8.5.26",
-    "cross-spawn": "^7.1.2",
+      "cross-spawn": "^7.1.2",
       "sharp": "0.35.5",
       "source-map-js": ">=1.2.2",
       "dompurify": "^3.5.0",
