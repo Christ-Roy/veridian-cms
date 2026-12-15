@@ -16,6 +16,13 @@ updates:
         update-types: [minor, patch]
       majeures:
         update-types: [major]
+    ignore:
+      # la prod tourne sur Node 22 ; Node 26 non adopté, à reprendre lors d une bascule Node
+      - dependency-name: "node"
+        versions: ["26.x"]
+      # la prod tourne sur Node 22 : types au-delà de 22 non suivis
+      - dependency-name: "@types/node"
+        versions: ["23.x", "24.x", "25.x", "26.x"]
   - package-ecosystem: npm
     directory: /
     schedule: { interval: weekly, day: tuesday, time: "03:06", timezone: Europe/Paris }
@@ -29,6 +36,13 @@ updates:
         update-types: [minor, patch]
       majeures:
         update-types: [major]
+    ignore:
+      # la prod tourne sur Node 22 ; Node 26 non adopté, à reprendre lors d une bascule Node
+      - dependency-name: "node"
+        versions: ["26.x"]
+      # la prod tourne sur Node 22 : types au-delà de 22 non suivis
+      - dependency-name: "@types/node"
+        versions: ["23.x", "24.x", "25.x", "26.x"]
   - package-ecosystem: docker
     directories: [/]
     schedule: { interval: weekly, day: tuesday, time: "03:06", timezone: Europe/Paris }
@@ -37,6 +51,13 @@ updates:
         update-types: [minor, patch]
       images-majeures:
         update-types: [major]
+    ignore:
+      # la prod tourne sur Node 22 ; Node 26 non adopté, à reprendre lors d une bascule Node
+      - dependency-name: "node"
+        versions: ["26.x"]
+      # la prod tourne sur Node 22 : types au-delà de 22 non suivis
+      - dependency-name: "@types/node"
+        versions: ["23.x", "24.x", "25.x", "26.x"]
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly, day: tuesday, time: "03:06", timezone: Europe/Paris }
