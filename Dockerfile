@@ -60,6 +60,9 @@ FROM base AS runner
 WORKDIR /app
 
 ENV NODE_ENV=production
+ARG APP_VERSION=dev
+ARG APP_SHA=dev
+ENV APP_VERSION=$APP_VERSION APP_SHA=$APP_SHA
 
 # Le runtime exécute `node server.js` (sortie standalone Next) — npm/npx/corepack
 # ne sont PAS requis. On les retire pour éliminer les CVE de leurs dépendances

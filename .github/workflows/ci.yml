@@ -45,17 +45,21 @@ jobs:
   # ────────────────────────────────────────────────────────────────────────
   static:
     name: Static (lint + tsc + test-mapping + migration-safety)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           # Diff origin/main → HEAD pour check-test-mapping
           fetch-depth: 0
 
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
       - uses: pnpm/action-setup@v6
         with:
           version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -107,9 +111,9 @@ jobs:
   # Gitleaks (secrets dans diff git, complète Trivy secret scan)
   gitleaks:
     name: Gitleaks (secrets in git history)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
       - name: Run gitleaks
@@ -124,12 +128,12 @@ jobs:
   # Sur PR : on détecte mais on ne bloque pas (PR n'a pas accès à staging).
   structural-gate:
     name: Structural change gate (staging fresh)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
     outputs:
       has-structural: ${{ steps.detect.outputs.has-structural }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 50
       - name: Detect structural changes
@@ -149,7 +153,7 @@ jobs:
   int:
     name: Integration tests (vitest + Postgres)
     needs: static
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-latest  # services Postgres (socket Docker) : indisponible sur veridian-jit, dépôt public
     services:
       postgres:
         image: postgres:16-alpine
@@ -171,11 +175,15 @@ jobs:
       NODE_ENV: test
       SERVER_URL: http://localhost:3000
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
       - uses: pnpm/action-setup@v6
         with:
           version: ${{ env.PNPM_VERSION }}
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
@@ -193,21 +201,14 @@ jobs:
     name: Build & push image
     needs: [static, audit, int, trivy-fs, gitleaks, structural-gate]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit, veridian-jit-build]
     outputs:
       version: ${{ steps.version.outputs.version }}
       image-sha: ${{ steps.version.outputs.image-sha }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-
-      - uses: docker/setup-buildx-action@v4
-      - uses: docker/login-action@v4
-        with:
-          registry: ${{ env.REGISTRY }}
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Extract version (auto-bump patch)
         id: version
@@ -233,28 +234,24 @@ jobs:
           echo "image-sha=sha-${SHA7}" >> $GITHUB_OUTPUT
           echo "Building version: ${VERSION} (sha-${SHA7})"
 
-      - name: Build and push runner (with retry)
-        uses: nick-fields/retry@v4
-        with:
-          timeout_minutes: 20
-          max_attempts: 3
-          retry_wait_seconds: 30
-          retry_on: error
-          command: |
-            docker buildx build \
-              --target runner \
-              --push \
-              -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.version }} \
-              -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.image-sha }} \
-              -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest \
-              -f ./Dockerfile \
-              .
+      - name: Login GHCR (jeton du dépôt, buildah, pas de socket Docker)
+        run: printf '%s' "${{ secrets.GITHUB_TOKEN }}" | buildah login --username "${{ github.actor }}" --password-stdin ghcr.io
 
-      - name: Sharp runtime smoke
+      - name: Build et push (buildah, chroot)
         run: |
+          set -euo pipefail
+          nice -n 19 buildah bud --format docker --pull=newer --isolation chroot --target runner \
+            --build-arg APP_VERSION=${{ steps.version.outputs.version }} --build-arg APP_SHA=${{ github.sha }} \
+            -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.version }} -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.image-sha }} -t ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:latest -f ./Dockerfile .
+          for t in ${{ steps.version.outputs.version }} ${{ steps.version.outputs.image-sha }} latest; do buildah push ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:$t docker://${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:$t; done
+
+      - name: Sharp runtime smoke (buildah run)
+        run: |
+          set -euo pipefail
           IMAGE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:${{ steps.version.outputs.version }}"
-          docker pull "$IMAGE"
-          docker run --rm --network none --entrypoint node "$IMAGE" -e '
+          ctr="$(buildah from --isolation chroot "$IMAGE")"
+          trap 'buildah rm "$ctr" >/dev/null 2>&1 || true' EXIT
+          buildah run --isolation chroot "$ctr" -- node -e '
             const sharp = require("sharp");
             sharp({ create: { width: 1, height: 1, channels: 4, background: "#000000" } })
               .png().toBuffer()
@@ -279,14 +276,14 @@ jobs:
     name: Deploy → cms.veridian.site (Nomad SSH-bastion)
     needs: [docker, trivy-image]
     if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     environment:
       name: production
       url: https://cms.veridian.site/admin
     env:
       JOB_FILE: deploy/cms.nomad.hcl
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       # Deploy GitOps Nomad (remplace l'ancien webhook Dokploy décommissionné le
       # 2026-07-10). La CI SSH vers le bastion ; le NOMAD_TOKEN ne quitte jamais
@@ -367,9 +364,11 @@ jobs:
       - name: Wait for healthy prod
         run: |
           echo "Waiting for cms.veridian.site/api/health..."
+          # Vérifie la VERSION SERVIE (pas seulement « ok ») : on attend que la prod serve la version qui vient d'être construite.
           for i in $(seq 1 18); do
-            if curl -sf --max-time 10 https://cms.veridian.site/api/health | grep -q '"status":"ok"'; then
-              echo "✓ CMS prod healthy after $((i*10))s"
+            corps=$(curl -sf --max-time 10 https://cms.veridian.site/api/health || true)
+            if echo "$corps" | grep -q '"status":"ok"' && echo "$corps" | grep -q "\"version\":\"${{ needs.docker.outputs.version }}\""; then
+              echo "✓ CMS prod healthy, version ${{ needs.docker.outputs.version }} servie, après $((i*10))s"
               exit 0
             fi
             sleep 10
@@ -391,7 +390,7 @@ jobs:
 
       - name: Trigger emergency rollback on failure
         if: failure()
-        uses: peter-evans/repository-dispatch@v3
+        uses: peter-evans/repository-dispatch@v4
         with:
           token: ${{ secrets.GH_AUTOREVERT_PAT || secrets.GITHUB_TOKEN }}
           event-type: rollback_triggered
@@ -417,3 +416,21 @@ jobs:
             -d chat_id=${TG_CHAT} \
             -d "text=$ICON CMS prod $STATUS — ${{ needs.docker.outputs.version }} (${GITHUB_SHA:0:7})" \
             >/dev/null || true
+
+  # ──────────────────────────────────────────────────────────────────────────
+  # Lancée À LA MAIN (workflow_dispatch) : mesure ce que la PROD sert. /api/health doit porter le SHA du HEAD de main.
+  # ──────────────────────────────────────────────────────────────────────────
+  servi-en-prod:
+    name: Prod servie = main
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: [self-hosted, veridian-jit]
+    steps:
+      - name: Mesurer le SHA servi
+        run: |
+          attendu="${GITHUB_SHA}"
+          for i in $(seq 1 12); do
+            servi=$(curl -sf --max-time 10 https://cms.veridian.site/api/health | sed -n 's/.*"sha":"\([0-9a-f]\{40\}\)".*/\1/p' || true)
+            if [ "$servi" = "$attendu" ]; then echo "OK prod sert ${servi:0:8} = main"; exit 0; fi
+            echo "essai $i : servi='${servi:-absent}' attendu=${attendu:0:8}"; sleep 15
+          done
+          echo "ROUGE : la prod ne sert pas le HEAD de main" >&2; exit 1

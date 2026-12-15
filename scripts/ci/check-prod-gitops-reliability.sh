@@ -35,8 +35,13 @@ require_fixed "$hcl" 'attempts = 10' 'restart Nomad prod non borné ou absent'
 require_fixed "$hcl" 'name     = "cms-selfheal"' 'service self-heal absent'
 require_fixed "$hcl" 'limit           = 4' 'check_restart applicatif absent'
 require_fixed "$hcl" 'init  = true' 'init Docker anti-zombies absent'
-require_fixed "$hcl" 'memory     = 384' 'réservation mémoire app inattendue'
-require_fixed "$hcl" 'memory_max = 7000' 'plafond mémoire app absent'
+require_fixed "$hcl" 'memory     = 208' 'réservation mémoire app inattendue'
+require_fixed "$hcl" 'memory_max = 1280' 'plafond mémoire app absent'
+# Base hors du job depuis le 08/11 (job cms-db de nomad-veridian) : un deploiement du CMS ne touche plus sa base.
+grep -Eq '^    task "(postgres|pgbackrest)"' "$hcl" && fail 'la base est revenue dans le job cms : elle vit dans le job cms-db'
+require_fixed "$hcl" '172.26.64.1:15432/veridian_cms' 'le CMS ne joint plus sa base pg-saas (entree fixe)'
+reject_fixed "$hcl" 'nomadService "cms-postgres"' 'le CMS joint encore cms-db par le catalogue'
+require_fixed "$hcl" 'canary           = 1' 'canari absent : un deploiement arrete le CMS avant que la nouvelle version serve'
 
 # Le HCL de test doit conserver les propriétés prouvées du staging canonique.
 # Sans elles, tester une branche feature peut silencieusement dégrader le banc.
@@ -76,9 +81,10 @@ require_fixed "$staging" '"put-job staging" < "$JOB_FILE"' 'HCL staging non tran
 require_fixed "$staging" '"deploy staging ${IMAGE_TAG}"' 'déploiement staging non passé par le verbe deploy'
 require_fixed "$staging" '"cleanup staging"' 'nettoyage staging non passé par le verbe cleanup'
 reject_fixed "$staging" 'continue-on-error: true' 'preuve staging encore autorisée à échouer'
-require_fixed "$staging" 'docker/setup-buildx-action@v4' 'action buildx staging obsolète'
-require_fixed "$staging" 'docker/login-action@v4' 'action login staging obsolète'
-require_fixed "$staging" 'nick-fields/retry@v4' 'action retry staging obsolète'
+# 11/12 : image construite par buildah (chroot), runners veridian-jit sans socket Docker. Invariant mis à jour.
+require_fixed "$staging" 'buildah bud' 'build staging non fait par buildah'
+require_fixed "$staging" 'buildah push' 'push staging non fait par buildah'
+require_fixed "$staging" 'buildah login' 'login staging non fait par buildah'
 require_fixed "$staging" 'tailscale/github-action@v4' 'action Tailscale staging obsolète'
 
 # Le runner exécute directement node server.js : npm et corepack n'ont aucune

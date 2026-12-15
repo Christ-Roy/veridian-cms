@@ -41,13 +41,13 @@ on:
 jobs:
   trivy:
     name: Trivy scan (CRIT/HIGH bloquant)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     permissions:
       contents: read
       security-events: write
     steps:
       # Checkout pour récupérer .trivyignore si présent à la racine
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
 
       # Scan principal : bloquant
       - name: Run Trivy vulnerability scanner
@@ -79,7 +79,7 @@ jobs:
 
       - name: Upload SBOM artifact
         if: ${{ inputs.sbom-upload }}
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: trivy-sbom-cyclonedx
           path: trivy-sbom.cdx.json

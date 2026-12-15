@@ -35,7 +35,7 @@ permissions:
 jobs:
   rollback:
     if: github.event.client_payload.app == 'cms' || github.event_name == 'workflow_dispatch'
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     environment:
       name: production
     steps:
@@ -94,7 +94,7 @@ jobs:
           exit 1
 
       - name: Trigger auto-revert PR
-        uses: peter-evans/repository-dispatch@v3
+        uses: peter-evans/repository-dispatch@v4
         with:
           token: ${{ secrets.GH_AUTOREVERT_PAT || secrets.GITHUB_TOKEN }}
           event-type: revert_after_rollback

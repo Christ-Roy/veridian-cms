@@ -35,12 +35,16 @@ on:
 jobs:
   audit:
     name: CVE audit (high+critical bloquant)
-    runs-on: ubuntu-latest
+    runs-on: [self-hosted, veridian-jit]
     defaults:
       run:
         working-directory: ${{ inputs.app-path }}
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
 
       - name: Setup pnpm
         if: inputs.package-manager == 'pnpm'
@@ -48,7 +52,7 @@ jobs:
         with:
           version: ${{ inputs.pnpm-version }}
 
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ inputs.node-version }}
           cache: ${{ inputs.package-manager }}
